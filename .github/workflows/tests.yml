@@ -7,6 +7,46 @@ on:
     branches: [main, development]
 
 jobs:
+
+  frontend:
+    name: Frontend (lint + tipos + vitest + cobertura)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: pnpm/action-setup@v6.1.0
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Linter
+        run: pnpm lint
+
+      - name: Tipos y build
+        run: pnpm build
+
+      - name: Pruebas con cobertura
+        run: pnpm test
+
+      - name: Guardar reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: cobertura-frontend
+          path: frontend/coverage/
+
   backend:
     name: Backend (ruff + pytest + cobertura)
     runs-on: ubuntu-latest
