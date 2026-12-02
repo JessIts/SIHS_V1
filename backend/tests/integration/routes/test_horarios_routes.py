@@ -6,6 +6,8 @@ from itertools import count
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.core.security import hash_password
 from app.models.roles import UserRole
@@ -661,3 +663,62 @@ def test_paneles_de_aprendiz_e_instructor(client, db, escenario):
 
     assert [f["codigo"] for f in c.get(f"{API}/mi/fichas").json()["data"]] == [e["ft_1"]["ficha"]["codigo"]]
     assert c.get(f"{API}/mi/horarios/{e['ft_2']['uuid']}").status_code == 403
+
+
+# ----------------------------------------------------------------------
+# Reglas en la base de datos (trigger fn_validar_horario)
+#
+# Estas pruebas escriben DIRECTO en la tabla, sin pasar por la API ni por
+# el servicio, para comprobar que la base de datos es la última barrera.
+# Solo funcionan porque el esquema de pruebas se crea con las migraciones.
+
+
+def _id(db, tabla: str, uuid: str) -> int:
+    return db.execute(text(f"SELECT id FROM {tabla} WHERE uuid = :uuid"), {"uuid": uuid}).scalar_one()
+
+
+def _actualizar_horario_directo(db, horario_uuid: str, columna: str, valor: int) -> None:
+    db.execute(
+        text(f"UPDATE horarios SET {columna} = :valor WHERE uuid = :uuid"),
+        {"valor": valor, "uuid": horario_uuid},
+    )
+    db.flush()
+
+
+def test_trigger_rechaza_instructor_sin_rol_instructor(admin_client, db, escenario):
+    # Arrange: una casilla válida y un usuario que es aprendiz
+    casilla = _post(admin_client, "/horarios", _casilla(escenario))
+    aprendiz = _create_user(db, UserRole.APRENDIZ)
+
+    # Act + Assert: la BD rechaza asignarle la clase a quien no es instructor
+    with pytest.raises(IntegrityError, match="no tiene rol instructor"):
+        _actualizar_horario_directo(db, casilla["uuid"], "instructor_id", aprendiz.id)
+
+    db.rollback()
+
+
+def test_trigger_rechaza_resultado_de_otro_programa(admin_client, db, escenario):
+    # Arrange: una casilla válida y un resultado de aprendizaje de otro programa
+    casilla = _post(admin_client, "/horarios", _casilla(escenario))
+    otra = _otra_coordinacion(admin_client, escenario)
+    resultado_ajeno = _id(db, "resultados_aprendizaje", otra["resultado"]["uuid"])
+
+    # Act + Assert
+    with pytest.raises(IntegrityError, match="no pertenece al programa"):
+        _actualizar_horario_directo(db, casilla["uuid"], "resultado_id", resultado_ajeno)
+
+    db.rollback()
+
+
+def test_trigger_rechaza_ambiente_de_otra_coordinacion(admin_client, db, escenario):
+    # Arrange: una casilla válida y un ambiente asignado a otra coordinación
+    casilla = _post(admin_client, "/horarios", _casilla(escenario))
+    otra = _otra_coordinacion(admin_client, escenario)
+    assert _asignar_ambiente(admin_client, escenario["ambiente_b"], otra["coordinacion"]["uuid"]).status_code == 200
+    ambiente_ajeno = _id(db, "ambientes", escenario["ambiente_b"]["uuid"])
+
+    # Act + Assert
+    with pytest.raises(IntegrityError, match="pertenece a otra coordinación"):
+        _actualizar_horario_directo(db, casilla["uuid"], "ambiente_id", ambiente_ajeno)
+
+    db.rollback()

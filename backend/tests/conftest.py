@@ -1,14 +1,17 @@
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import get_db
 from app.main import app
-from app.models.base import Base
 from app.models.roles import UserRole
 from app.models.user import User
 
@@ -29,13 +32,48 @@ TestingSessionLocal = sessionmaker(
 )
 
 
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+def _alembic_config() -> Config:
+    """Configuración de Alembic apuntando a la base de pruebas."""
+
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    config.attributes["database_url"] = TEST_DATABASE_URL
+    return config
+
+
+def _reset_schema() -> None:
+    """Borra todo el esquema de la base de pruebas.
+
+    Por seguridad, solo actúa sobre bases cuyo nombre termina en "_test":
+    así una variable mal configurada nunca borra la base de desarrollo.
+    """
+
+    database = make_url(TEST_DATABASE_URL).database or ""
+
+    if not database.endswith("_test"):
+        raise RuntimeError(
+            f"TEST_DATABASE_URL apunta a '{database}'. "
+            "Las pruebas solo se ejecutan contra una base cuyo nombre termine en '_test'."
+        )
+
+    with test_engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+
+
 @pytest.fixture(scope="session", autouse=True)
 def setup_database():
-    Base.metadata.create_all(bind=test_engine)
+    # El esquema se crea con las migraciones, igual que en producción:
+    # así existen el trigger fn_validar_horario y todos los constraints.
+    _reset_schema()
+    command.upgrade(_alembic_config(), "head")
 
     yield
 
-    Base.metadata.drop_all(bind=test_engine)
+    _reset_schema()
 
 
 @pytest.fixture
