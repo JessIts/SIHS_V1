@@ -12,6 +12,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 from app.core.database import get_db
 from app.main import app
+from app.models.base import Base
 from app.models.roles import UserRole
 from app.models.user import User
 
@@ -101,8 +102,25 @@ def setup_database():
     _reset_schema()
 
 
+def _truncate_all_tables() -> None:
+    """Vacía todas las tablas y reinicia sus secuencias.
+
+    Se usa TRUNCATE y no un rollback porque los servicios hacen commit:
+    un rollback al final de la prueba ya no deshace nada.
+    """
+
+    tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+
+    with test_engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+
 @pytest.fixture
 def db():
+    # Cada prueba empieza con la base vacía: no depende de lo que dejaron
+    # las anteriores ni de su orden de ejecución.
+    _truncate_all_tables()
+
     session = TestingSessionLocal()
 
     try:

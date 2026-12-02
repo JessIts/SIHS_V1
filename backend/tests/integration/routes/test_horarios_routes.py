@@ -2,7 +2,6 @@
 Flujo completo del módulo de horarios contra la API (igual que en Swagger):
 login con cookie -> CRUD de catálogos -> casillas -> reglas anti-choque -> grilla.
 """
-from itertools import count
 from uuid import uuid4
 
 import pytest
@@ -16,12 +15,6 @@ from app.models.user import User
 API = "/api/v1"
 PASSWORD = "Password123!"
 
-# Valores únicos dentro de la sesión de pruebas (orden y horas de las franjas)
-_franja_seq = count(100)
-
-# Cada escenario usa un trimestre (año, número) distinto. Antes se elegía al
-# azar entre 100 años y a veces dos escenarios chocaban (prueba intermitente).
-_trimestre_seq = count(0)
 
 
 def _uid() -> str:
@@ -64,16 +57,6 @@ def _post(client, url: str, body: dict) -> dict:
     return response.json()["data"]
 
 
-def _get_or_create_dia(client, numero: int, nombre: str) -> dict:
-    items = client.get(f"{API}/dias-semana", params={"limit": 100}).json()["data"]["items"]
-
-    for item in items:
-        if item["numero"] == numero:
-            return item
-
-    return _post(client, "/dias-semana", {"numero": numero, "nombre": nombre})
-
-
 @pytest.fixture
 def admin_client(client, db):
     admin = _create_user(db, UserRole.ADMIN)
@@ -92,25 +75,22 @@ def escenario(admin_client, db):
 
     jornada = _post(c, "/jornadas", {"nombre": f"TARDE-{s}"})
 
-    base_orden = next(_franja_seq) * 2
-    minuto = base_orden % 59
-
     franja_1 = _post(c, "/franjas-horarias", {
         "jornada_uuid": jornada["uuid"],
-        "hora_inicio": f"12:{minuto:02d}",
-        "hora_fin": f"14:{minuto:02d}",
-        "orden": base_orden,
+        "hora_inicio": "12:00",
+        "hora_fin": "14:00",
+        "orden": 1,
     })
 
     franja_2 = _post(c, "/franjas-horarias", {
         "jornada_uuid": jornada["uuid"],
-        "hora_inicio": f"15:{minuto:02d}",
-        "hora_fin": f"18:{minuto:02d}",
-        "orden": base_orden + 1,
+        "hora_inicio": "15:00",
+        "hora_fin": "18:00",
+        "orden": 2,
     })
 
-    lunes = _get_or_create_dia(c, 1, "LUNES")
-    martes = _get_or_create_dia(c, 2, "MARTES")
+    lunes = _post(c, "/dias-semana", {"numero": 1, "nombre": "LUNES"})
+    martes = _post(c, "/dias-semana", {"numero": 2, "nombre": "MARTES"})
 
     sede = _post(c, "/sedes", {"nombre": f"Sede {s}", "direccion": "Calle 1 # 2-3"})
 
@@ -140,11 +120,9 @@ def escenario(admin_client, db):
         "descripcion": "Seleccionar técnica de evaluación",
     })
 
-    indice_trimestre = next(_trimestre_seq)
-
     trimestre = _post(c, "/trimestres", {
-        "anio": 2000 + indice_trimestre // 4,
-        "numero": indice_trimestre % 4 + 1,
+        "anio": 2026,
+        "numero": 3,
         "fecha_inicio": "2026-07-09",
         "fecha_fin": "2026-09-28",
     })
