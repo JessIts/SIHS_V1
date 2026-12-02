@@ -248,7 +248,13 @@ Luego sigue los pasos 4 a 7 de la instalación (migraciones, seed, admin y `uvic
 docker compose up -d db-test
 ```
 
-Define la variable en la terminal y ejecuta pytest:
+Agrega la URL a tu `backend/.env` (una sola vez):
+
+```
+TEST_DATABASE_URL=postgresql+psycopg://sihs:sihs_password@localhost:5435/sihs_test
+```
+
+O defínela solo para la terminal actual:
 
 ```powershell
 # PowerShell
@@ -262,7 +268,7 @@ export TEST_DATABASE_URL="postgresql+psycopg://sihs:sihs_password@localhost:5435
 pytest
 ```
 
-Sin la variable, pytest usa el valor por defecto de `tests/conftest.py`.
+Sin `TEST_DATABASE_URL`, pytest corre solo las pruebas unitarias y marca las de integración como saltadas (*skipped*).
 
 ### Comandos útiles
 
@@ -406,7 +412,7 @@ pytest --cov --cov-report=html         # reporte navegable en htmlcov/
 
 **Cobertura:** 87 % en total; 90 % en el servicio de horarios (módulo crítico) y 97 % en sus rutas.
 
-**Ambiente de pruebas separado:** se usa la base `sihs_test`, configurable con `TEST_DATABASE_URL`. Las tablas se crean al iniciar la sesión de pruebas y se eliminan al terminar. También puede ser el contenedor `db-test` (ver [Ejecutar con Docker](#ejecutar-con-docker)).
+**Ambiente de pruebas separado:** las pruebas de integración usan la base de `TEST_DATABASE_URL` (en `backend/.env` o como variable de entorno; ningún archivo de pruebas tiene credenciales). Al iniciar, el esquema se borra y se crea con las migraciones de Alembic, igual que en producción, así que el trigger `fn_validar_horario` también se prueba. Por seguridad, la base debe terminar en `_test` y ser distinta de `DATABASE_URL`. Sin la variable, solo corren las pruebas unitarias. También puede ser el contenedor `db-test` (ver [Ejecutar con Docker](#ejecutar-con-docker)).
 
 ---
 

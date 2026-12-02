@@ -1,17 +1,19 @@
 from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 import app.models  # noqa: F401  (registra todos los modelos en Base.metadata)
-from alembic import context
 from app.core.config import settings
 from app.models.base import Base
 
 config = context.config
 
+# Quien ejecuta las migraciones puede indicar su propia base de datos
+# (las pruebas apuntan a sihs_test). Si no la indica, se usa la del .env.
 config.set_main_option(
     "sqlalchemy.url",
-    settings.database_url,
+    config.attributes.get("database_url", settings.database_url),
 )
 
 

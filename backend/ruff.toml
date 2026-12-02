@@ -22,6 +22,11 @@ ignore = [
     "UP046",  # Generic[T] se mantiene por compatibilidad con Pydantic/SQLAlchemy
 ]
 
+[lint.isort]
+# La carpeta alembic/ del proyecto tiene el mismo nombre que la librería:
+# sin esto, ruff trata "from alembic import ..." como código propio.
+known-third-party = ["alembic"]
+
 [lint.per-file-ignores]
 # Las migraciones de Alembic se generan automáticamente
 "alembic/versions/*" = ["E501", "W291", "W293", "I001", "UP"]
