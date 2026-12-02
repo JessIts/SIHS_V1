@@ -17,6 +17,6 @@ branch = true
 show_missing = true
 skip_covered = false
 precision = 0
-fail_under = 87
+fail_under = 99
 
 
