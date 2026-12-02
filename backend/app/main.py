@@ -1,13 +1,18 @@
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.core.exception_handlers import (
     app_exception_handler,
     conflict_exception_handler,
+    database_exception_handler,
     forbidden_exception_handler,
     not_found_exception_handler,
+    request_validation_exception_handler,
     unauthorized_exception_handler,
+    unhandled_exception_handler,
     validation_exception_handler,
 )
 from app.core.exceptions import (
@@ -65,6 +70,21 @@ app.add_exception_handler(
 app.add_exception_handler(
     ForbiddenException,
     forbidden_exception_handler,
+)
+
+app.add_exception_handler(
+    RequestValidationError,
+    request_validation_exception_handler,
+)
+
+app.add_exception_handler(
+    SQLAlchemyError,
+    database_exception_handler,
+)
+
+app.add_exception_handler(
+    Exception,
+    unhandled_exception_handler,
 )
 
 app.include_router(api_router)
