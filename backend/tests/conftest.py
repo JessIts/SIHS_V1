@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,26 +9,41 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.main import app
 from app.models.roles import UserRole
 from app.models.user import User
 
-TEST_DATABASE_URL = os.getenv(
-    "TEST_DATABASE_URL",
-    "postgresql+psycopg://postgres:admin@localhost:5433/sihs_test",
+# La URL de la base de pruebas llega por la variable de entorno
+# TEST_DATABASE_URL o por backend/.env. Nunca se escribe en el código.
+TEST_DATABASE_URL = settings.test_database_url
+
+SKIP_INTEGRATION_REASON = (
+    "Pruebas de integración saltadas: define TEST_DATABASE_URL "
+    "(en backend/.env o como variable de entorno) apuntando a una base *_test."
 )
 
-test_engine = create_engine(
-    TEST_DATABASE_URL,
-    pool_pre_ping=True,
-)
+test_engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True) if TEST_DATABASE_URL else None
 
 TestingSessionLocal = sessionmaker(
     bind=test_engine,
     autocommit=False,
     autoflush=False,
 )
+
+
+def pytest_collection_modifyitems(config, items):
+    """Sin base de pruebas, salta las de integración; las unitarias corren igual."""
+
+    if TEST_DATABASE_URL:
+        return
+
+    skip = pytest.mark.skip(reason=SKIP_INTEGRATION_REASON)
+
+    for item in items:
+        if "integration" in item.path.parts:
+            item.add_marker(skip)
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -59,6 +73,12 @@ def _reset_schema() -> None:
             "Las pruebas solo se ejecutan contra una base cuyo nombre termine en '_test'."
         )
 
+    if make_url(TEST_DATABASE_URL) == make_url(settings.database_url):
+        raise RuntimeError(
+            "TEST_DATABASE_URL y DATABASE_URL apuntan a la misma base. "
+            "Usa una base aparte para las pruebas: se borra en cada ejecución."
+        )
+
     with test_engine.begin() as connection:
         connection.execute(text("DROP SCHEMA public CASCADE"))
         connection.execute(text("CREATE SCHEMA public"))
@@ -66,6 +86,11 @@ def _reset_schema() -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_database():
+    if not TEST_DATABASE_URL:
+        # Solo corren las pruebas unitarias: no se toca ninguna base de datos
+        yield
+        return
+
     # El esquema se crea con las migraciones, igual que en producción:
     # así existen el trigger fn_validar_horario y todos los constraints.
     _reset_schema()

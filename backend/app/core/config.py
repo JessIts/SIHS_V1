@@ -8,6 +8,10 @@ class Settings(BaseSettings):
 
     database_url: str
 
+    # Base de datos de las pruebas de integración (opcional).
+    # Si no se define, pytest salta las pruebas de integración.
+    test_database_url: str | None = None
+
     jwt_secret_key: str
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 5
