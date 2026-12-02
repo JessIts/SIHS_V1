@@ -1,2 +1,7 @@
 python -m scripts.create_admin example@gmail.com //script para convertir usuarios en administradores
 python -m scripts.seed_horarios //carga catalogos, sedes, la ficha 3141665 y su horario de ejemplo (idempotente)
+
+cd backend && pytest                 # 129 pruebas: unitarias + integración
+cd backend && pytest --cov           # con cobertura
+cd frontend && pnpm test:e2e         # E2E
+# Postman: importar la colección → Run collection

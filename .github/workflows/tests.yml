@@ -1,0 +1,57 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+    branches: [main, development]
+
+jobs:
+  backend:
+    name: Backend (ruff + pytest + cobertura)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sihs
+          POSTGRES_PASSWORD: sihs_password
+          POSTGRES_DB: sihs_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sihs -d sihs_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      # La app las exige al importarse (Settings); en el CI no hay .env
+      DATABASE_URL: postgresql+psycopg://sihs:sihs_password@localhost:5432/sihs_test
+      JWT_SECRET_KEY: clave-solo-para-ci-de-al-menos-32-caracteres
+      # La usa tests/conftest.py
+      TEST_DATABASE_URL: postgresql+psycopg://sihs:sihs_password@localhost:5432/sihs_test
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Linter
+        run: ruff check .
+
+      - name: Pruebas con cobertura
+        run: pytest --cov --cov-report=term-missing
