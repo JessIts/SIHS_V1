@@ -31,7 +31,7 @@ jobs:
 
     env:
       # La app las exige al importarse (Settings); en el CI no hay .env
-      DATABASE_URL: postgresql+psycopg://sihs:sihs_password@localhost:5432/sihs_test
+      DATABASE_URL: postgresql+psycopg://sihs:sihs_password@localhost:5432/sihs
       JWT_SECRET_KEY: clave-solo-para-ci-de-al-menos-32-caracteres
       # La usa tests/conftest.py
       TEST_DATABASE_URL: postgresql+psycopg://sihs:sihs_password@localhost:5432/sihs_test
