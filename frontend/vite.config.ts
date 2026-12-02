@@ -18,8 +18,8 @@ export default defineConfig({
         'src/**/*.css',      // estilos
         'src/assets/**',     // imágenes
       ],
-      // Línea base: se sube cada vez que crezca la cobertura (nunca baja)
-      thresholds: { lines: 0, branches: 0, functions: 0, statements: 0 },
+      // Regla de trinquete: el umbral es la cobertura real redondeada hacia abajo y nunca baja
+      thresholds: { statements: 5, branches: 2, functions: 7, lines: 5 },
     },
   },
 })
