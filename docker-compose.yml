@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:pg16   # PostgreSQL 16 + extensión pgvector (RAG)
     container_name: sihs-db
     restart: unless-stopped
     environment:
@@ -18,7 +18,7 @@ services:
       retries: 10
 
   db-test:
-    image: postgres:16
+    image: pgvector/pgvector:pg16   # PostgreSQL 16 + extensión pgvector (RAG)
     container_name: sihs-db-test
     environment:
       POSTGRES_USER: sihs

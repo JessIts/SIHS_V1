@@ -1,0 +1,8 @@
+# Prototipo RAG (aparte del backend: tiene su propio entorno virtual).
+# Versiones mínimas; cuando funcione, fíjalas con: pip freeze > requirements.lock.txt
+pypdf>=5.0
+sentence-transformers>=3.0
+psycopg[binary]>=3.2
+pgvector>=0.3
+anthropic>=0.40
+python-dotenv>=1.0
